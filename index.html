@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fiesta · Votaciones</title>
+<style>
+  :root {
+    --bg: #0f1115; --surface: #181b22; --surface-2: #20242d; --border: #2a2f3a;
+    --text: #e6e8ee; --muted: #8b90a0; --accent: #ff7a1a; --accent-soft: rgba(255,122,26,.14);
+    --danger: #ff5c5c; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.1rem; margin: 0; }
+  .muted { color: var(--muted); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .stack > * + * { margin-top: 12px; }
+  .input { width: 100%; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 8px; outline: none; }
+  .input:focus { border-color: var(--accent); }
+  .btn { padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .full { width: 100%; }
+  .error { color: var(--danger); min-height: 1.4em; font-size: .9rem; }
+
+  /* Votar */
+  .tabs { display: flex; gap: 6px; position: sticky; top: 0; background: var(--bg); padding: 10px 0; z-index: 2; }
+  .tab { flex: 1; padding: 10px 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface);
+    font-size: .92rem; text-align: center; }
+  .tab small { display: block; color: var(--muted); font-size: .75rem; }
+  .tab.active { border-color: var(--accent); background: var(--accent-soft); }
+  .person { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .person .saved { font-size: .8rem; color: var(--muted); }
+  .scores { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .score { padding: 10px 0; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); font-weight: 600; }
+  .score.on { background: var(--accent); border-color: var(--accent); color: #111; }
+
+  /* Pantalla */
+  .screen { min-height: 100vh; padding: 4vh 4vw; display: flex; flex-direction: column; gap: 3vh; }
+  .screen h1 { font-size: clamp(2rem, 4vw, 3.5rem); }
+  .lobby { flex: 1; display: grid; grid-template-columns: auto 1fr; gap: 4vw; align-items: center; }
+  .qr { background: #fff; border-radius: 16px; padding: 16px; line-height: 0; }
+  .qr img { width: min(34vw, 52vh); height: auto; image-rendering: pixelated; }
+  .url { font-size: clamp(1rem, 1.6vw, 1.4rem); color: var(--muted); word-break: break-all; margin-top: 10px; }
+  .stats { display: flex; gap: 3vw; }
+  .stat b { display: block; font-size: clamp(3rem, 7vw, 6rem); color: var(--accent); line-height: 1; }
+  .stat span { color: var(--muted); font-size: clamp(1rem, 1.5vw, 1.3rem); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 3vh; }
+  .chip { padding: 6px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+    font-size: clamp(.9rem, 1.4vw, 1.2rem); animation: pop .35s ease-out; }
+  .admin { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; opacity: .55; }
+  .admin:focus-within, .admin:hover { opacity: 1; }
+  .admin .input { width: 140px; padding: 8px 10px; }
+  .admin .btn { padding: 8px 12px; }
+  .offline { color: var(--danger); font-size: .9rem; }
+
+  .reveal { flex: 1; display: flex; flex-direction: column; gap: 2vh; max-width: 1100px; width: 100%; margin: 0 auto; }
+  .reveal h2 { font-size: clamp(1.6rem, 3.5vw, 3rem); color: var(--accent); }
+  .rows { display: flex; flex-direction: column; gap: 1vh; }
+  .row { display: grid; grid-template-columns: 4ch 1fr auto; gap: 2vw; align-items: center; padding: 1.4vh 2vw;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    font-size: clamp(1.1rem, 2.2vw, 2rem); opacity: 0; transform: translateY(12px);
+    transition: opacity .5s ease, transform .5s ease; }
+  .row.show { opacity: 1; transform: none; }
+  .row.first { border-color: var(--accent); background: var(--accent-soft); font-size: clamp(1.3rem, 2.8vw, 2.6rem); }
+  .row .pos { color: var(--muted); font-weight: 700; }
+  .row .pts { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .row .pts small { color: var(--muted); font-weight: 400; font-size: .6em; margin-left: 8px; }
+  .reveal-nav { display: flex; justify-content: space-between; align-items: center; }
+
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--surface-2);
+    border: 1px solid var(--danger); padding: 10px 16px; border-radius: 8px; z-index: 10; max-width: 90vw; }
+  @keyframes pop { from { transform: scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (max-width: 800px) { .lobby { grid-template-columns: 1fr; justify-items: center; text-align: center; } .stats { justify-content: center; } .chips { justify-content: center; } }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ── Configuración: rellena con los datos de tu proyecto Supabase (Settings > API) ──
+const SUPABASE_URL = 'https://TU-PROYECTO.supabase.co';
+const SUPABASE_KEY = 'TU-CLAVE-PUBLICA';
+
+const CATEGORIES = [
+  { id: 'presentacion', label: 'Presentación' },
+  { id: 'postre', label: 'Postre' },
+  { id: 'disfraz', label: 'Disfraz' },
+];
+const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const TOKEN_KEY = 'fiesta-votos-token';
+const VOTER_POLL_MS = 5000;
+const SCREEN_POLL_MS = 3000;
+const ROW_DELAY_MS = 700;
+const ERRORS = {
+  NOMBRE_OCUPADO: 'Ese nombre ya está cogido. Añade una inicial.',
+  NOMBRE_INVALIDO: 'Pon un nombre de 1 a 30 caracteres.',
+  VOTACION_CERRADA: 'La votación ya está cerrada.',
+  PIN_INCORRECTO: 'PIN incorrecto.',
+  PARTICIPANTE_DESCONOCIDO: 'No te encuentro. Recarga y vuelve a entrar.',
+};
+
+const app = document.getElementById('app');
+
+// ── Utilidades ──
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key === 'class') node.className = value;
+    else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? '' : value);
+  }
+  for (const child of children.flat()) {
+    if (child === null || child === undefined || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+async function rpc(fn, args = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args),
+  });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!res.ok) throw new Error((data && data.message) || `Error ${res.status}`);
+  return data;
+}
+
+function errorText(err) {
+  const key = Object.keys(ERRORS).find(k => String(err && err.message).includes(k));
+  return key ? ERRORS[key] : 'No se ha podido guardar. Revisa la conexión.';
+}
+
+let toastTimer;
+function toast(message) {
+  document.querySelector('.toast')?.remove();
+  clearTimeout(toastTimer);
+  const node = el('div', { class: 'toast', role: 'alert' }, message);
+  document.body.append(node);
+  toastTimer = setTimeout(() => node.remove(), 3500);
+}
+
+function fmt(n) {
+  return Number(n).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function render(...nodes) { app.replaceChildren(...nodes); }
+
+function renderMessage(title, text, withRetry = false) {
+  render(el('div', { class: 'wrap stack' },
+    el('h1', {}, title),
+    el('p', { class: 'muted' }, text),
+    withRetry && el('button', { class: 'btn', onclick: () => location.reload() }, 'Reintentar'),
+  ));
+}
+
+// ── Vista móvil: votar ──
+const voter = { me: null, token: null, participants: [], votes: new Map(), category: CATEGORIES[0].id, queues: new Map(), timer: null };
+const voteKey = (targetId, category) => `${targetId}|${category}`;
+
+async function startVoter() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (!token) return renderJoin();
+  try {
+    const me = /^[0-9a-f-]{36}$/i.test(token) ? await rpc('whoami', { p_token: token }) : null;
+    if (!me) { localStorage.removeItem(TOKEN_KEY); return renderJoin(); }
+    voter.token = token;
+    voter.me = me;
+    await enterVoting();
+  } catch {
+    renderMessage('Sin conexión', 'No se ha podido conectar.', true);
+  }
+}
+
+function renderJoin() {
+  const input = el('input', { class: 'input', maxlength: 30, placeholder: 'Tu nombre', autocomplete: 'off', required: true });
+  const error = el('div', { class: 'error' });
+  const button = el('button', { class: 'btn btn-primary full', type: 'submit' }, 'Entrar');
+  const form = el('form', { class: 'card stack', onsubmit: async (e) => {
+    e.preventDefault();
+    const name = input.value.trim();
+    if (!name) return;
+    button.disabled = true;
+    error.textContent = '';
+    let joined;
+    try {
+      joined = await rpc('join_party', { p_name: name });
+    } catch (err) {
+      error.textContent = errorText(err);
+      button.disabled = false;
+      return;
+    }
+    localStorage.setItem(TOKEN_KEY, joined.token);
+    voter.token = joined.token;
+    voter.me = { id: joined.id, name: joined.name };
+    try { await enterVoting(); } catch { renderMessage('Sin conexión', 'Ya estás dentro. Reintenta para votar.', true); }
+  } }, input, error, button);
+  render(el('div', { class: 'wrap stack' },
+    el('h1', {}, 'Votaciones de la fiesta'),
+    el('p', { class: 'muted' }, 'Escribe tu nombre para entrar. Tus votos son anónimos.'),
+    form));
+  input.focus();
+}
+
+async function enterVoting() {
+  const [participants, myVotes, status] = await Promise.all([
+    rpc('list_participants'), rpc('my_votes', { p_token: voter.token }), rpc('party_status'),
+  ]);
+  voter.participants = participants;
+  voter.votes = new Map(myVotes.map(v => [voteKey(v.target_id, v.category), v.score]));
+  voter.closed = status.revealed;
+  if (voter.closed) renderClosed(); else renderVoting();
+  clearInterval(voter.timer);
+  voter.timer = setInterval(refreshVoter, VOTER_POLL_MS);
+}
+
+// Tras un "Reiniciar" el token deja de existir: se vuelve a la pantalla de entrada.
+function forgetMe() {
+  clearInterval(voter.timer);
+  localStorage.removeItem(TOKEN_KEY);
+  location.reload();
+}
+
+async function refreshVoter() {
+  try {
+    const [participants, status] = await Promise.all([rpc('list_participants'), rpc('party_status')]);
+    if (!participants.some(p => p.id === voter.me.id)) return forgetMe();
+    if (status.revealed !== voter.closed) {
+      voter.closed = status.revealed;
+      voter.participants = participants;
+      return voter.closed ? renderClosed() : renderVoting();
+    }
+    if (voter.closed) return;
+    const changed = participants.map(p => p.id).join() !== voter.participants.map(p => p.id).join();
+    voter.participants = participants;
+    if (changed) renderVoting();
+  } catch { /* sin conexión momentánea: se reintenta en el siguiente ciclo */ }
+}
+
+function renderClosed() {
+  renderMessage('Votación cerrada', 'Mira la pantalla grande para ver los resultados.');
+}
+
+function others() { return voter.participants.filter(p => p.id !== voter.me.id); }
+
+function renderVoting() {
+  const people = others();
+  const tabs = el('div', { class: 'tabs' }, CATEGORIES.map(cat => {
+    const done = people.filter(p => voter.votes.has(voteKey(p.id, cat.id))).length;
+    return el('button', {
+      class: 'tab' + (cat.id === voter.category ? ' active' : ''),
+      onclick: () => { voter.category = cat.id; renderVoting(); window.scrollTo({ top: 0 }); },
+    }, cat.label, el('small', {}, `${done}/${people.length}`));
+  }));
+  const list = people.length === 0
+    ? el('p', { class: 'muted' }, 'Aún no hay nadie más. Espera a que entren.')
+    : el('div', { class: 'stack' }, people.map(personCard));
+  render(el('div', { class: 'wrap' },
+    el('h1', {}, `Hola, ${voter.me.name}`),
+    el('p', { class: 'muted' }, 'Pon nota del 1 al 10. Se guarda sola y puedes cambiarla hasta el final.'),
+    tabs, list));
+}
+
+function personCard(person) {
+  const key = voteKey(person.id, voter.category);
+  const current = voter.votes.get(key);
+  return el('div', { class: 'card' },
+    el('div', { class: 'person' },
+      el('h2', {}, person.name),
+      el('span', { class: 'saved' }, current ? `Tu nota: ${current}` : 'Sin votar')),
+    el('div', { class: 'scores' }, SCORES.map(score => el('button', {
+      class: 'score' + (score === current ? ' on' : ''),
+      'aria-pressed': score === current ? 'true' : 'false',
+      onclick: () => castVote(person.id, voter.category, score),
+    }, score))));
+}
+
+function castVote(targetId, category, score) {
+  const key = voteKey(targetId, category);
+  const previous = voter.votes.get(key);
+  if (previous === score) return;
+  voter.votes.set(key, score);
+  renderVoting();
+  // Una escritura cada vez por persona/categoría, en orden.
+  const queue = (voter.queues.get(key) || Promise.resolve())
+    .then(() => rpc('cast_vote', { p_token: voter.token, p_target: targetId, p_category: category, p_score: score }))
+    .catch(err => {
+      if (voter.votes.get(key) === score) {
+        if (previous === undefined) voter.votes.delete(key); else voter.votes.set(key, previous);
+        renderVoting();
+      }
+      if (String(err.message).includes('PARTICIPANTE_DESCONOCIDO')) return forgetMe();
+      toast(errorText(err));
+      if (String(err.message).includes('VOTACION_CERRADA')) refreshVoter();
+    });
+  voter.queues.set(key, queue);
+}
+
+// ── Vista pantalla grande ──
+const screen = { timer: null, steps: [], step: 0, statsNodes: null, revealing: false };
+
+function voterUrl() { return location.origin + location.pathname; }
+
+function renderLobby() {
+  const qrBox = el('div', { class: 'qr' });
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData(voterUrl());
+    qr.make();
+    qrBox.innerHTML = qr.createImgTag(8, 0); // generado por la librería a partir de nuestra propia URL
+  } catch {
+    qrBox.hidden = true; // sin librería de QR queda la URL escrita debajo
+  }
+
+  const people = el('b', {}, '0');
+  const votes = el('b', {}, '0');
+  const chips = el('div', { class: 'chips' });
+  const offline = el('span', { class: 'offline' });
+  screen.statsNodes = { people, votes, chips, offline, names: [] };
+
+  const pin = el('input', { class: 'input', type: 'password', placeholder: 'PIN', autocomplete: 'off' });
+  const adminError = el('span', { class: 'error' });
+  const withPin = (action) => async () => {
+    adminError.textContent = '';
+    try { await action(pin.value); } catch (err) { adminError.textContent = errorText(err); }
+  };
+  const reveal = withPin(async (value) => {
+    const results = await rpc('reveal_party', { p_pin: value });
+    startReveal(results);
+  });
+  const reset = withPin(resetParty);
+
+  render(el('div', { class: 'screen' },
+    el('div', { class: 'lobby' },
+      el('div', {}, qrBox, el('div', { class: 'url' }, voterUrl())),
+      el('div', {},
+        el('h1', {}, 'Votaciones de la fiesta'),
+        el('p', { class: 'muted' }, 'Escanea el QR, pon tu nombre y vota Presentación, Postre y Disfraz.'),
+        el('div', { class: 'stats' },
+          el('div', { class: 'stat' }, people, el('span', {}, 'personas')),
+          el('div', { class: 'stat' }, votes, el('span', {}, 'votos'))),
+        chips)),
+    el('div', { class: 'admin' },
+      pin,
+      el('button', { class: 'btn btn-primary', onclick: reveal }, 'Revelar resultados'),
+      el('button', { class: 'btn', onclick: reset }, 'Reiniciar'),
+      el('button', { class: 'btn', onclick: () => document.documentElement.requestFullscreen?.() }, 'Pantalla completa'),
+      adminError, offline)));
+}
+
+async function refreshScreen() {
+  const nodes = screen.statsNodes;
+  try {
+    const [status, participants] = await Promise.all([rpc('party_status'), rpc('list_participants')]);
+    nodes.offline.textContent = '';
+    if (status.revealed) return startReveal(await rpc('party_results'));
+    nodes.people.textContent = status.participants;
+    nodes.votes.textContent = status.votes;
+    const names = participants.map(p => p.name);
+    if (names.join('\n') !== nodes.names.join('\n')) {
+      nodes.chips.replaceChildren(...names.map(n => el('span', { class: 'chip' }, n)));
+      nodes.names = names;
+    }
+  } catch {
+    nodes.offline.textContent = 'Sin conexión, reintentando…';
+  }
+}
+
+async function resetParty(pin) {
+  if (!confirm('¿Borrar todos los participantes y votos? No se puede deshacer.')) return;
+  await rpc('reset_party', { p_pin: pin });
+  localStorage.removeItem(TOKEN_KEY);
+  location.reload();
+}
+
+function startScreen() {
+  renderLobby();
+  refreshScreen();
+  screen.timer = setInterval(refreshScreen, SCREEN_POLL_MS);
+}
+
+function rankRows(rows) {
+  const sorted = [...rows].sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, 'es'));
+  return sorted.reduce((acc, row, i) => {
+    const rank = i > 0 && acc[i - 1].value === row.value ? acc[i - 1].rank : i + 1;
+    return [...acc, { ...row, rank }];
+  }, []);
+}
+
+function buildSteps(results) {
+  const perCategory = CATEGORIES.map(cat => ({
+    title: cat.label,
+    rows: rankRows(results.map(p => {
+      const s = (p.scores && p.scores[cat.id]) || { avg: null, n: 0 };
+      return { name: p.name, value: s.avg === null ? 0 : Number(s.avg), detail: s.n ? `${s.n} votos` : 'sin votos' };
+    })),
+  }));
+  const total = {
+    title: 'Clasificación general',
+    rows: rankRows(results.map(p => {
+      const sum = CATEGORIES.reduce((acc, cat) => acc + Number((p.scores && p.scores[cat.id] && p.scores[cat.id].avg) || 0), 0);
+      return { name: p.name, value: Math.round(sum * 100) / 100, detail: 'suma de medias' };
+    })),
+  };
+  return [...perCategory, total];
+}
+
+function startReveal(results) {
+  if (screen.revealing) return;
+  screen.revealing = true;
+  clearInterval(screen.timer);
+  screen.steps = buildSteps(results || []);
+  screen.step = 0;
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextStep(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); showStep(Math.max(0, screen.step - 1)); }
+  });
+  showStep(0);
+}
+
+function nextStep() {
+  if (screen.step < screen.steps.length - 1) showStep(screen.step + 1);
+}
+
+function showStep(index) {
+  screen.step = index;
+  const step = screen.steps[index];
+  const isLast = index === screen.steps.length - 1;
+  const nobodyVoted = step.rows.every(r => r.value === 0);
+  const rows = step.rows.map(r => el('div', { class: 'row' + (r.rank === 1 && !nobodyVoted ? ' first' : '') },
+    el('span', { class: 'pos' }, `${r.rank}.`),
+    el('span', {}, r.name),
+    el('span', { class: 'pts' }, fmt(r.value), el('small', {}, r.detail))));
+  render(el('div', { class: 'screen' },
+    el('div', { class: 'reveal' },
+      el('h2', {}, step.title),
+      nobodyVoted && step.rows.length > 0 && el('p', { class: 'muted' }, 'Nadie ha votado aquí.'),
+      step.rows.length ? el('div', { class: 'rows' }, rows) : el('p', { class: 'muted' }, 'No hay participantes.'),
+      el('div', { class: 'reveal-nav' },
+        el('span', { class: 'muted' }, `${index + 1} / ${screen.steps.length}`),
+        !isLast && el('button', { class: 'btn btn-primary', onclick: nextStep }, 'Siguiente'),
+        isLast && el('button', { class: 'btn', onclick: async () => {
+          const pin = prompt('PIN para reiniciar la fiesta');
+          if (!pin) return;
+          try { await resetParty(pin); } catch (err) { toast(errorText(err)); }
+        } }, 'Reiniciar')))));
+  // Aparecen de último a primero.
+  rows.forEach((row, i) => setTimeout(() => row.classList.add('show'), (rows.length - 1 - i) * ROW_DELAY_MS + 100));
+}
+
+// ── Arranque ──
+if (SUPABASE_URL.includes('TU-PROYECTO') || SUPABASE_KEY.includes('TU-CLAVE')) {
+  renderMessage('Falta configurar', 'Edita SUPABASE_URL y SUPABASE_KEY al principio de index.html.');
+} else if (location.hash === '#pantalla') {
+  startScreen();
+} else {
+  startVoter();
+}
+window.addEventListener('hashchange', () => location.reload());
+</script>
+</body>
+</html>
