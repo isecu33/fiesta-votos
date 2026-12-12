@@ -7,6 +7,9 @@ Votación anónima para una fiesta: cada uno entra desde el móvil con su nombre
 
 ## Puesta en marcha
 
+Asistente guiado (Git Bash): `bash scripts/setup.sh`. Hace todo lo de abajo y comprueba cada paso.
+
+
 1. Crea un proyecto en [Supabase](https://supabase.com). En **SQL Editor** pega `schema.sql`, cambia el PIN (`'CAMBIA-ESTE-PIN'`) por uno largo y aleatorio y ejecuta.
 2. En **Settings > API** copia la *Project URL* y la clave *publishable/anon* y pégalas en `SUPABASE_URL` y `SUPABASE_KEY` al principio de `index.html`. La clave es pública por diseño: las tablas no se pueden leer desde fuera.
 3. Publica la carpeta (Netlify Drop, GitHub Pages…).
