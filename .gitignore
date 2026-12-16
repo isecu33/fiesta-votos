@@ -1,2 +1,4 @@
 .env
 .netlify/
+tests/node_modules/
+tests/screenshots/

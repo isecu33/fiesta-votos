@@ -167,7 +167,7 @@ const demoRpc = (() => {
     join_party: ({ p_name }) => {
       if (revealed) fail('VOTACION_CERRADA');
       if (people.some(p => p.name.toLowerCase() === p_name.trim().toLowerCase())) fail('NOMBRE_OCUPADO');
-      const me = { id: `demo-${people.length}`, name: p_name.trim(), token: crypto.randomUUID() };
+      const me = { id: `demo-${people.length}`, name: p_name.trim(), token: `demo-token-${Date.now()}-${Math.random().toString(36).slice(2)}` };
       people = [...people, me];
       return me;
     },

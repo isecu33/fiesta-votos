@@ -1,0 +1,13 @@
+{
+  "name": "fiesta-votos-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:api": "node --test api.test.mjs",
+    "test:e2e": "node --test --test-concurrency=1 e2e.test.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "playwright": "^1.66.0"
+  }
+}
