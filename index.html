@@ -91,6 +91,10 @@
   .row.first .row-img { height: 2.6em; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .deco-movil { width: 84px; height: auto; flex-shrink: 0; transform: rotate(6deg); }
+  .slot { border: 2px dashed var(--accent); background: rgba(255,122,26,.12); color: var(--accent);
+    font: 600 13px/1.2 system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center;
+    aspect-ratio: 1; min-height: 40px; line-height: 1.2; padding: 4px; text-align: center; }
+  .row-img.slot { aspect-ratio: auto; height: 1.8em; padding: 0 8px; }
   @keyframes wobble { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
   .row.first.show .row-img { animation: wobble 1s ease-in-out infinite; }
   @keyframes pop { from { transform: scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -219,10 +223,16 @@ function fmt(n) {
   return Number(n).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+// ?huecos: enseña dónde va cada imagen que falta.
+const SHOW_SLOTS = new URLSearchParams(location.search).has('huecos');
+
 // Imagen decorativa de deco/<name>.png; si no existe, desaparece sin romper nada.
 function deco(name, cls) {
   const img = el('img', { src: `deco/${name}.png`, alt: '', class: cls, 'aria-hidden': 'true' });
-  img.addEventListener('error', () => img.remove());
+  img.addEventListener('error', () => {
+    if (!SHOW_SLOTS) return img.remove();
+    img.replaceWith(el('div', { class: `${cls} slot` }, `${name}.png`));
+  });
   return img;
 }
 
